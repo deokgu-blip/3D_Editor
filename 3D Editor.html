@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GLB Test Viewer</title>
+<style>
+  :root {
+    --bg: #1a1d2e;
+    --panel: #f5efe6;
+    --panel-2: #ece5d8;
+    --text-dark: #2a2a2a;
+    --text-muted: #6b6b6b;
+    --accent: #c89060;
+    --accent-2: #b07b4d;
+    --border: #d9cfbf;
+    --slider-track: #cfc3ad;
+    --slider-fill: #6cb6e8;
+    --slider-thumb: #6cb6e8;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    width: 100%; height: 100%;
+    background: var(--bg);
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    color: var(--text-dark);
+    overflow: hidden;
+  }
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    display: flex;
+  }
+  #panel {
+    width: 380px;
+    height: 100%;
+    background: var(--panel);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 14px 16px 60px 16px;
+    border-radius: 0;
+    box-shadow: 2px 0 12px rgba(0,0,0,0.25);
+    z-index: 10;
+    transition: width 0.25s ease, padding 0.25s ease;
+  }
+  #panel.collapsed {
+    width: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  #panel::-webkit-scrollbar { width: 8px; }
+  #panel::-webkit-scrollbar-track { background: transparent; }
+  #panel::-webkit-scrollbar-thumb { background: #c8bda8; border-radius: 4px; }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .panel-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-dark);
+  }
+  .mini-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .mini-btn:hover { background: rgba(0,0,0,0.04); }
+
+  .section-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 12px 0 6px 0;
+    text-transform: none;
+    font-weight: 500;
+  }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+
+  .btn {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--text-dark);
+    cursor: pointer;
+    font-weight: 500;
+    transition: background 0.15s;
+  }
+  .btn:hover { background: #faf6ee; }
+  .btn.primary {
+    background: linear-gradient(180deg, #c89060, #a67043);
+    color: #fff;
+    border-color: #9c6438;
+  }
+  .btn.primary:hover { filter: brightness(1.05); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .help {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-top: 10px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-dark);
+    margin-bottom: 8px;
+  }
+
+  .control {
+    display: grid;
+    grid-template-columns: 90px 1fr 44px;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0;
+  }
+  .control label {
+    font-size: 12px;
+    color: var(--text-dark);
+  }
+  .control .value {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    height: 18px;
+    width: 100%;
+    margin: 0;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    background: var(--slider-track);
+    border-radius: 2px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--slider-thumb);
+    margin-top: -5px;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.1);
+    cursor: pointer;
+  }
+  input[type="range"]::-moz-range-track {
+    height: 4px; background: var(--slider-track); border-radius: 2px;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 14px; height: 14px; border: 2px solid #fff; background: var(--slider-thumb);
+    border-radius: 50%; cursor: pointer;
+  }
+
+  select {
+    width: 100%;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    color: var(--text-dark);
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%236b6b6b' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    padding-right: 22px;
+  }
+
+  .radio-row { display: flex; gap: 14px; align-items: center; }
+  .radio-row label {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .radio-row input[type="radio"] { accent-color: var(--slider-fill); }
+
+  .color-stops {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .color-chip {
+    width: 36px; height: 28px;
+    border-radius: 6px;
+    border: 1px solid rgba(0,0,0,0.15);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .color-chip input[type="color"] {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    opacity: 0;
+    border: 0;
+    cursor: pointer;
+  }
+  .color-chip.small { width: 28px; height: 24px; }
+
+  /* 3D viewer */
+  #viewer {
+    flex: 1;
+    position: relative;
+    background: var(--bg);
+  }
+  #renderCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #gizmo {
+    position: absolute;
+    top: 14px; right: 14px;
+    width: 110px; height: 90px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  #gizmo canvas { width: 100%; height: 100%; }
+
+  #toggle-panel {
+    position: absolute;
+    top: 14px; left: 14px;
+    z-index: 20;
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    display: none;
+  }
+  #panel.collapsed ~ #viewer #toggle-panel { display: block; }
+
+  .collapsible-content { transition: max-height 0.25s ease; overflow: hidden; }
+  .collapsible-content.collapsed { max-height: 0 !important; }
+
+  #file-input, #texture-input, #pattern-png-input { display: none; }
+
+  .toast {
+    position: absolute;
+    bottom: 20px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.75);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    z-index: 100;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <aside id="panel">
+    <div class="panel-header">
+      <div class="panel-title">GLB Test Viewer</div>
+      <button class="mini-btn" id="collapsePanel">접기</button>
+    </div>
+
+    <!-- 파일 -->
+    <div class="section-label">파일</div>
+    <div class="row">
+      <button class="btn" id="btnLoadGLB">Load GLB</button>
+      <button class="btn primary" id="btnSaveGLB">Save GLB</button>
+    </div>
+
+    <!-- 텍스처 -->
+    <div class="section-label">텍스처</div>
+    <div class="row">
+      <button class="btn" id="btnLoadTexture">Load Texture</button>
+      <button class="btn" id="btnRemoveTexture">Remove Texture</button>
+    </div>
+    <div class="help">색상과 텍스처는 불러온 GLB 전체에 적용됩니다.</div>
+
+    <!-- Skin Generator -->
+    <div class="section-label" style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-weight:700; color:var(--text-dark); font-size:13px;">Skin Generator</span>
+      <button class="mini-btn" id="collapseSkin">접기</button>
+    </div>
+
+    <div id="skinContent" class="collapsible-content">
+      <!-- Base Treatment -->
+      <div class="card">
+        <div class="card-title">Base Treatment</div>
+        <div class="control">
+          <label>Mode</label>
+          <div class="radio-row" style="grid-column: 2 / span 2;">
+            <label><input type="radio" name="mode" value="tint" checked /> Tint</label>
+            <label><input type="radio" name="mode" value="desaturate" /> Desaturate + Recolor</label>
+          </div>
+        </div>
+        <div class="control">
+          <label>Hue Shift</label>
+          <input type="range" id="hueShift" min="-180" max="180" value="0" step="1" />
+          <div class="value"><span id="hueShiftVal">0</span>deg</div>
+        </div>
+        <div class="control">
+          <label>Saturation</label>
+          <input type="range" id="saturation" min="0" max="2" value="1" step="0.01" />
+          <div class="value" id="saturationVal">1.00</div>
+        </div>
+        <div class="control">
+          <label>Brightness</label>
+          <input type="range" id="brightness" min="0" max="2" value="1" step="0.01" />
+          <div class="value" id="brightnessVal">1.00</div>
+        </div>
+        <div class="control">
+          <label>Contrast</label>
+          <input type="range" id="contrast" min="0" max="2" value="1" step="0.01" />
+          <div class="value" id="contrastVal">1.00</div>
+        </div>
+      </div>
+
+      <!-- Color Overlay -->
+      <div class="card">
+        <div class="card-title">Color Overlay</div>
+        <div class="control">
+          <label>Overlay Type</label>
+          <select id="overlayType" style="grid-column: 2 / span 2;">
+            <option value="solid">Solid Color</option>
+            <option value="linear">Linear Gradient</option>
+            <option value="radial">Radial Gradient</option>
+            <option value="none">None</option>
+          </select>
+        </div>
+        <div class="control">
+          <label>Direction</label>
+          <input type="range" id="overlayDirection" min="0" max="360" value="0" step="1" />
+          <div class="value"><span id="overlayDirectionVal">0</span>deg</div>
+        </div>
+        <div class="control" style="grid-template-columns: 90px 1fr;">
+          <label>Color Stops</label>
+          <div class="color-stops" id="colorStops">
+            <label class="color-chip" style="background:#ff3da6"><input type="color" value="#ff3da6" data-idx="0"/></label>
+            <label class="color-chip" style="background:#f4c038"><input type="color" value="#f4c038" data-idx="1"/></label>
+            <label class="color-chip" style="background:#3ddb6e"><input type="color" value="#3ddb6e" data-idx="2"/></label>
+            <label class="color-chip" style="background:#5cc1f0"><input type="color" value="#5cc1f0" data-idx="3"/></label>
+            <label class="color-chip" style="background:#8a5cf0"><input type="color" value="#8a5cf0" data-idx="4"/></label>
+          </div>
+        </div>
+        <div class="control">
+          <label>Opacity</label>
+          <input type="range" id="overlayOpacity" min="0" max="1" value="0.7" step="0.01" />
+          <div class="value" id="overlayOpacityVal">0.70</div>
+        </div>
+        <div class="control">
+          <label>Blend Mode</label>
+          <select id="overlayBlend" style="grid-column: 2 / span 2;">
+            <option value="normal">normal</option>
+            <option value="multiply">multiply</option>
+            <option value="screen">screen</option>
+            <option value="overlay" selected>overlay</option>
+            <option value="soft-light">soft-light</option>
+            <option value="hard-light">hard-light</option>
+            <option value="color-dodge">color-dodge</option>
+            <option value="color-burn">color-burn</option>
+            <option value="darken">darken</option>
+            <option value="lighten">lighten</option>
+            <option value="color">color</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Pattern Overlay -->
+      <div class="card">
+        <div class="card-title">Pattern Overlay</div>
+        <div class="control">
+          <label>Pattern Type</label>
+          <select id="patternType" style="grid-column: 2 / span 2;">
+            <option value="none">None</option>
+            <option value="dots">Dots</option>
+            <option value="stripes">Stripes</option>
+            <option value="checker">Checker</option>
+            <option value="grid">Grid</option>
+            <option value="noise">Noise</option>
+            <option value="custom">Custom PNG</option>
+          </select>
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <button class="btn" id="btnCustomPNG">Custom PNG</button>
+          <button class="btn" id="btnClearPNG">Clear PNG</button>
+        </div>
+        <div class="control" style="margin-top:8px;">
+          <label>Scale</label>
+          <input type="range" id="patternScale" min="0.1" max="5" value="1" step="0.01" />
+          <div class="value" id="patternScaleVal">1.00</div>
+        </div>
+        <div class="control">
+          <label>Density</label>
+          <input type="range" id="patternDensity" min="1" max="200" value="40" step="1" />
+          <div class="value" id="patternDensityVal">40</div>
+        </div>
+        <div class="control">
+          <label>Rotation</label>
+          <input type="range" id="patternRotation" min="0" max="360" value="0" step="1" />
+          <div class="value"><span id="patternRotationVal">0</span>deg</div>
+        </div>
+        <div class="control">
+          <label>Opacity</label>
+          <input type="range" id="patternOpacity" min="0" max="1" value="0.4" step="0.01" />
+          <div class="value" id="patternOpacityVal">0.40</div>
+        </div>
+        <div class="control">
+          <label>Color</label>
+          <label class="color-chip" style="background:#ffffff; grid-column: 2 / span 1;">
+            <input type="color" id="patternColor" value="#ffffff" />
+          </label>
+          <div></div>
+        </div>
+        <div class="control">
+          <label>Blend Mode</label>
+          <select id="patternBlend" style="grid-column: 2 / span 2;">
+            <option value="normal">normal</option>
+            <option value="multiply">multiply</option>
+            <option value="screen">screen</option>
+            <option value="overlay" selected>overlay</option>
+            <option value="soft-light">soft-light</option>
+            <option value="hard-light">hard-light</option>
+            <option value="darken">darken</option>
+            <option value="lighten">lighten</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Effects -->
+      <div class="card">
+        <div class="card-title">Effects</div>
+        <div class="control">
+          <label>Vignette</label>
+          <input type="range" id="vignette" min="0" max="1" value="0" step="0.01" />
+          <div class="value" id="vignetteVal">0.00</div>
+        </div>
+        <div class="control">
+          <label>Grain</label>
+          <input type="range" id="grain" min="0" max="1" value="0" step="0.01" />
+          <div class="value" id="grainVal">0.00</div>
+        </div>
+        <div class="control">
+          <label>Sharpen</label>
+          <input type="range" id="sharpen" min="0" max="1" value="0" step="0.01" />
+          <div class="value" id="sharpenVal">0.00</div>
+        </div>
+        <div class="control">
+          <label>Emissive</label>
+          <input type="range" id="emissive" min="0" max="2" value="0" step="0.01" />
+          <div class="value" id="emissiveVal">0.00</div>
+        </div>
+        <div class="control">
+          <label>Metalness</label>
+          <input type="range" id="metalness" min="0" max="1" value="0" step="0.01" />
+          <div class="value" id="metalnessVal">0.00</div>
+        </div>
+        <div class="control">
+          <label>Roughness</label>
+          <input type="range" id="roughness" min="0" max="1" value="1" step="0.01" />
+          <div class="value" id="roughnessVal">1.00</div>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;">
+        <button class="btn" id="btnReset" style="width:100%;">Reset All</button>
+      </div>
+    </div>
+
+    <!-- Geometry & Smoothing -->
+    <div class="section-label" style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-weight:700; color:var(--text-dark); font-size:13px;">Geometry &amp; Smoothing</span>
+      <button class="mini-btn" id="collapseGeom">접기</button>
+    </div>
+
+    <div id="geomContent" class="collapsible-content">
+      <!-- Target -->
+      <div class="card">
+        <div class="card-title">Target Part</div>
+        <div class="control">
+          <label>Mesh</label>
+          <select id="meshTarget" style="grid-column: 2 / span 2;">
+            <option value="__all__">All Meshes</option>
+          </select>
+        </div>
+        <div class="help">3D 뷰어에서 메시를 클릭해 선택할 수도 있습니다.</div>
+      </div>
+
+      <!-- Shading -->
+      <div class="card">
+        <div class="card-title">Shading</div>
+        <div class="control">
+          <label>Mode</label>
+          <div class="radio-row" style="grid-column: 2 / span 2;">
+            <label><input type="radio" name="shading" value="smooth" checked /> Smooth</label>
+            <label><input type="radio" name="shading" value="flat" /> Flat</label>
+          </div>
+        </div>
+        <div class="control">
+          <label>Crease Angle</label>
+          <input type="range" id="creaseAngle" min="0" max="180" value="60" step="1" />
+          <div class="value"><span id="creaseAngleVal">60</span>deg</div>
+        </div>
+        <div class="help">큰 각도 = 더 매끄러움. 작은 각도 = 모서리 살림.</div>
+      </div>
+
+      <!-- Subdivision & Smoothing -->
+      <div class="card">
+        <div class="card-title">Roundness &amp; Smoothing</div>
+        <div class="control">
+          <label>Subdiv Mode</label>
+          <select id="subdivMode" style="grid-column: 2 / span 2;">
+            <option value="loop" selected>Loop (라운드)</option>
+            <option value="linear">Linear (모서리 유지)</option>
+          </select>
+        </div>
+        <div class="control">
+          <label>Subdivision</label>
+          <input type="range" id="subdivision" min="0" max="3" value="0" step="1" />
+          <div class="value" id="subdivisionVal">0</div>
+        </div>
+        <div class="control">
+          <label>Smoothness</label>
+          <input type="range" id="smoothness" min="0" max="1" value="0" step="0.01" />
+          <div class="value" id="smoothnessVal">0.00</div>
+        </div>
+        <div class="control">
+          <label>Iterations</label>
+          <input type="range" id="smoothIters" min="0" max="10" value="2" step="1" />
+          <div class="value" id="smoothItersVal">2</div>
+        </div>
+        <div class="control">
+          <label>Weld Verts</label>
+          <input type="range" id="weldDist" min="0" max="0.01" value="0.0001" step="0.0001" />
+          <div class="value" id="weldDistVal">0.0001</div>
+        </div>
+        <div style="margin-top:8px;">
+          <button class="btn" id="btnResetGeom" style="width:100%;">Reset Geometry</button>
+        </div>
+        <div class="help">Subdivision은 폴리곤 수를 늘려 라운드해집니다. Smoothness는 정점을 평균화해 매끄럽게 만듭니다.</div>
+      </div>
+    </div>
+
+  </aside>
+
+  <main id="viewer">
+    <canvas id="renderCanvas"></canvas>
+    <button id="toggle-panel">패널 펴기</button>
+    <div id="gizmo"><canvas id="gizmoCanvas"></canvas></div>
+    <div class="toast" id="toast"></div>
+  </main>
+</div>
+
+<input type="file" id="file-input" accept=".glb,.gltf" />
+<input type="file" id="texture-input" accept="image/*" />
+<input type="file" id="pattern-png-input" accept="image/png,image/jpeg" />
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+
+// ---------- Three.js setup ----------
+const canvas = document.getElementById('renderCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#1a1d2e');
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
+camera.position.set(2.2, 1.6, 3);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.set(0, 0.4, 0);
+
+// Lights (in addition to env)
+const dir = new THREE.DirectionalLight(0xffffff, 0.6);
+dir.position.set(5, 10, 7);
+scene.add(dir);
+const amb = new THREE.AmbientLight(0xffffff, 0.2);
+scene.add(amb);
+
+// ---------- Gizmo (axis indicator) ----------
+const gizmoCanvas = document.getElementById('gizmoCanvas');
+const gizmoRenderer = new THREE.WebGLRenderer({ canvas: gizmoCanvas, antialias: true, alpha: true });
+gizmoRenderer.setPixelRatio(window.devicePixelRatio);
+const gizmoScene = new THREE.Scene();
+const gizmoCamera = new THREE.OrthographicCamera(-1.6, 1.6, 1.3, -1.3, 0.1, 10);
+gizmoCamera.position.set(0, 0, 4);
+
+function makeAxis(color, length, dir) {
+  const mat = new THREE.MeshBasicMaterial({ color });
+  const geom = new THREE.CylinderGeometry(0.04, 0.04, length, 12);
+  const m = new THREE.Mesh(geom, mat);
+  m.position.copy(dir.clone().multiplyScalar(length/2));
+  if (dir.x !== 0) m.rotation.z = Math.PI / 2;
+  if (dir.z !== 0) m.rotation.x = Math.PI / 2;
+  gizmoScene.add(m);
+
+  const tipGeom = new THREE.ConeGeometry(0.1, 0.22, 14);
+  const tip = new THREE.Mesh(tipGeom, mat);
+  tip.position.copy(dir.clone().multiplyScalar(length + 0.11));
+  if (dir.x !== 0) tip.rotation.z = -Math.PI / 2 * Math.sign(dir.x);
+  if (dir.z !== 0) tip.rotation.x = Math.PI / 2 * Math.sign(dir.z);
+  if (dir.y < 0) tip.rotation.z = Math.PI;
+  gizmoScene.add(tip);
+
+  // labels
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#'+color.toString(16).padStart(6,'0');
+  ctx.font = 'bold 42px sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  const label = dir.y!==0 ? 'Y' : (dir.x!==0 ? 'X' : 'Z');
+  const sub   = dir.y!==0 ? '위쪽' : (dir.x!==0 ? '좌우' : '앞뒤');
+  ctx.fillText(label, 32, 28);
+  ctx.font = '14px sans-serif';
+  ctx.fillText(sub, 32, 54);
+  const tex = new THREE.CanvasTexture(cv);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  spr.scale.set(0.55, 0.55, 1);
+  spr.position.copy(dir.clone().multiplyScalar(length + 0.42));
+  gizmoScene.add(spr);
+}
+makeAxis(0x4ce17a, 0.8, new THREE.Vector3(0,1,0));   // Y green up
+makeAxis(0xff6464, 0.8, new THREE.Vector3(1,0,0));   // X red right
+makeAxis(0x6cb6e8, 0.8, new THREE.Vector3(0,0,1));   // Z blue front
+
+// ---------- State ----------
+const state = {
+  mode: 'tint',
+  hueShift: 0,
+  saturation: 1,
+  brightness: 1,
+  contrast: 1,
+  overlay: {
+    type: 'solid',
+    direction: 0,
+    colors: ['#ff3da6','#f4c038','#3ddb6e','#5cc1f0','#8a5cf0'],
+    opacity: 0.7,
+    blend: 'overlay',
+  },
+  pattern: {
+    type: 'none',
+    customImage: null,
+    scale: 1,
+    density: 40,
+    rotation: 0,
+    opacity: 0.4,
+    color: '#ffffff',
+    blend: 'overlay',
+  },
+  effects: {
+    vignette: 0,
+    grain: 0,
+    sharpen: 0,
+    emissive: 0,
+    metalness: 0,
+    roughness: 1,
+  },
+  baseTexture: null,  // user-loaded texture (image)
+  originalTextures: new Map(), // material -> original map image
+  originalGeometries: new Map(), // mesh.uuid -> original geometry clone
+  geometryState: new Map(), // mesh.uuid -> { subdivision, smoothness, iterations, shading, creaseAngle, weldDist }
+  meshList: [], // [{ uuid, name, mesh }]
+  selectedMeshUuid: '__all__',
+};
+
+const defaultGeomSettings = () => ({
+  subdivision: 0,
+  subdivMode: 'loop',
+  smoothness: 0,
+  iterations: 2,
+  shading: 'smooth',
+  creaseAngle: 60,
+  weldDist: 0.0001,
+});
+
+let currentModel = null;
+let currentGLB = null;
+
+// ---------- File loading ----------
+const fileInput = document.getElementById('file-input');
+document.getElementById('btnLoadGLB').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const buf = await f.arrayBuffer();
+  loadGLBBuffer(buf, f.name);
+});
+
+async function loadGLBFromPath(path) {
+  try {
+    const res = await fetch(path);
+    if (!res.ok) return;
+    const buf = await res.arrayBuffer();
+    loadGLBBuffer(buf, path);
+  } catch(err) { console.warn('default load failed', err); }
+}
+
+function loadGLBBuffer(buffer, name='model.glb') {
+  const loader = new GLTFLoader();
+  loader.parse(buffer, '', (gltf) => {
+    if (currentModel) scene.remove(currentModel);
+    currentModel = gltf.scene;
+    scene.add(currentModel);
+
+    // store originals
+    state.originalTextures.clear();
+    state.originalGeometries.clear();
+    state.geometryState.clear();
+    state.meshList = [];
+
+    let meshIndex = 0;
+    currentModel.traverse(obj => {
+      if (obj.isMesh && obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(m => {
+          if (!state.originalTextures.has(m)) {
+            state.originalTextures.set(m, {
+              map: m.map,
+              mapImage: m.map ? m.map.image : null,
+              color: m.color ? m.color.clone() : null,
+              emissive: m.emissive ? m.emissive.clone() : null,
+              emissiveIntensity: m.emissiveIntensity ?? 1,
+              metalness: m.metalness ?? 0,
+              roughness: m.roughness ?? 1,
+            });
+          }
+        });
+        // store geometry only for non-skinned meshes
+        if (!obj.isSkinnedMesh) {
+          state.originalGeometries.set(obj.uuid, obj.geometry.clone());
+          state.geometryState.set(obj.uuid, defaultGeomSettings());
+          const label = obj.name && obj.name.trim() ? obj.name : `Mesh ${meshIndex+1}`;
+          state.meshList.push({ uuid: obj.uuid, name: label, mesh: obj });
+          meshIndex++;
+        }
+      }
+    });
+
+    populateMeshDropdown();
+    state.selectedMeshUuid = '__all__';
+    syncGeomUI();
+
+    // frame model
+    const box = new THREE.Box3().setFromObject(currentModel);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    currentModel.position.sub(center);
+    const maxDim = Math.max(size.x, size.y, size.z);
+    const fitDist = maxDim * 2.2;
+    camera.position.set(fitDist*0.7, fitDist*0.45, fitDist*0.9);
+    controls.target.set(0,0,0);
+    controls.update();
+
+    currentGLB = { buffer, name };
+    applyAll();
+    toast(`로드 완료: ${name}`);
+  }, (err) => {
+    console.error(err);
+    toast('로드 실패');
+  });
+}
+
+// Save GLB
+document.getElementById('btnSaveGLB').addEventListener('click', async () => {
+  if (!currentModel) { toast('먼저 GLB를 불러오세요'); return; }
+  const exporter = new GLTFExporter();
+  exporter.parse(currentModel, (result) => {
+    const blob = new Blob([result], { type: 'model/gltf-binary' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const baseName = (currentGLB?.name || 'model.glb').replace(/\.glb$/i,'');
+    a.href = url; a.download = `${baseName}_edited.glb`;
+    document.body.appendChild(a); a.click();
+    a.remove(); URL.revokeObjectURL(url);
+    toast('GLB 저장 완료');
+  }, (err) => { console.error(err); toast('저장 실패'); }, { binary: true });
+});
+
+// Texture load / remove
+const textureInput = document.getElementById('texture-input');
+document.getElementById('btnLoadTexture').addEventListener('click', () => textureInput.click());
+textureInput.addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = () => {
+    state.baseTexture = img;
+    applyAll();
+    toast('텍스처 적용');
+  };
+  img.src = url;
+});
+document.getElementById('btnRemoveTexture').addEventListener('click', () => {
+  state.baseTexture = null;
+  applyAll();
+  toast('텍스처 제거');
+});
+
+// Pattern PNG
+const patternInput = document.getElementById('pattern-png-input');
+document.getElementById('btnCustomPNG').addEventListener('click', () => patternInput.click());
+patternInput.addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    state.pattern.customImage = img;
+    document.getElementById('patternType').value = 'custom';
+    state.pattern.type = 'custom';
+    applyAll();
+  };
+  img.src = URL.createObjectURL(f);
+});
+document.getElementById('btnClearPNG').addEventListener('click', () => {
+  state.pattern.customImage = null;
+  applyAll();
+});
+
+// ---------- UI bindings ----------
+function bindSlider(id, valId, key, parent, format = v => v) {
+  const el = document.getElementById(id);
+  const vEl = document.getElementById(valId);
+  el.addEventListener('input', () => {
+    const v = parseFloat(el.value);
+    parent[key] = v;
+    if (vEl) vEl.textContent = format(v);
+    applyAll();
+  });
+}
+const fmt2 = v => Number(v).toFixed(2);
+const fmt0 = v => Math.round(v).toString();
+
+bindSlider('hueShift','hueShiftVal','hueShift',state,fmt0);
+bindSlider('saturation','saturationVal','saturation',state,fmt2);
+bindSlider('brightness','brightnessVal','brightness',state,fmt2);
+bindSlider('contrast','contrastVal','contrast',state,fmt2);
+
+bindSlider('overlayDirection','overlayDirectionVal','direction',state.overlay,fmt0);
+bindSlider('overlayOpacity','overlayOpacityVal','opacity',state.overlay,fmt2);
+
+bindSlider('patternScale','patternScaleVal','scale',state.pattern,fmt2);
+bindSlider('patternDensity','patternDensityVal','density',state.pattern,fmt0);
+bindSlider('patternRotation','patternRotationVal','rotation',state.pattern,fmt0);
+bindSlider('patternOpacity','patternOpacityVal','opacity',state.pattern,fmt2);
+
+bindSlider('vignette','vignetteVal','vignette',state.effects,fmt2);
+bindSlider('grain','grainVal','grain',state.effects,fmt2);
+bindSlider('sharpen','sharpenVal','sharpen',state.effects,fmt2);
+bindSlider('emissive','emissiveVal','emissive',state.effects,fmt2);
+bindSlider('metalness','metalnessVal','metalness',state.effects,fmt2);
+bindSlider('roughness','roughnessVal','roughness',state.effects,fmt2);
+
+document.querySelectorAll('input[name="mode"]').forEach(r => {
+  r.addEventListener('change', () => { state.mode = r.value; applyAll(); });
+});
+document.getElementById('overlayType').addEventListener('change', e => { state.overlay.type = e.target.value; applyAll(); });
+document.getElementById('overlayBlend').addEventListener('change', e => { state.overlay.blend = e.target.value; applyAll(); });
+document.getElementById('patternType').addEventListener('change', e => { state.pattern.type = e.target.value; applyAll(); });
+document.getElementById('patternBlend').addEventListener('change', e => { state.pattern.blend = e.target.value; applyAll(); });
+document.getElementById('patternColor').addEventListener('input', e => {
+  state.pattern.color = e.target.value;
+  e.target.parentElement.style.background = e.target.value;
+  applyAll();
+});
+
+document.querySelectorAll('#colorStops input[type="color"]').forEach(inp => {
+  inp.addEventListener('input', () => {
+    const idx = parseInt(inp.dataset.idx);
+    state.overlay.colors[idx] = inp.value;
+    inp.parentElement.style.background = inp.value;
+    applyAll();
+  });
+});
+
+// Collapse buttons
+document.getElementById('collapsePanel').addEventListener('click', () => {
+  document.getElementById('panel').classList.add('collapsed');
+});
+document.getElementById('toggle-panel').addEventListener('click', () => {
+  document.getElementById('panel').classList.remove('collapsed');
+});
+const skinBtn = document.getElementById('collapseSkin');
+const skinContent = document.getElementById('skinContent');
+let skinCollapsed = false;
+skinContent.style.maxHeight = '4000px';
+skinBtn.addEventListener('click', () => {
+  skinCollapsed = !skinCollapsed;
+  if (skinCollapsed) {
+    skinContent.style.maxHeight = '0px';
+    skinBtn.textContent = '펴기';
+  } else {
+    skinContent.style.maxHeight = '4000px';
+    skinBtn.textContent = '접기';
+  }
+});
+
+// Reset
+document.getElementById('btnReset').addEventListener('click', () => {
+  document.getElementById('hueShift').value = 0; state.hueShift = 0; document.getElementById('hueShiftVal').textContent = '0';
+  document.getElementById('saturation').value = 1; state.saturation = 1; document.getElementById('saturationVal').textContent = '1.00';
+  document.getElementById('brightness').value = 1; state.brightness = 1; document.getElementById('brightnessVal').textContent = '1.00';
+  document.getElementById('contrast').value = 1; state.contrast = 1; document.getElementById('contrastVal').textContent = '1.00';
+  document.getElementById('overlayOpacity').value = 0.7; state.overlay.opacity = 0.7; document.getElementById('overlayOpacityVal').textContent = '0.70';
+  document.getElementById('overlayDirection').value = 0; state.overlay.direction = 0; document.getElementById('overlayDirectionVal').textContent = '0';
+  document.getElementById('patternScale').value = 1; state.pattern.scale = 1; document.getElementById('patternScaleVal').textContent = '1.00';
+  document.getElementById('patternDensity').value = 40; state.pattern.density = 40; document.getElementById('patternDensityVal').textContent = '40';
+  document.getElementById('patternRotation').value = 0; state.pattern.rotation = 0; document.getElementById('patternRotationVal').textContent = '0';
+  document.getElementById('patternOpacity').value = 0.4; state.pattern.opacity = 0.4; document.getElementById('patternOpacityVal').textContent = '0.40';
+  document.getElementById('vignette').value = 0; state.effects.vignette = 0; document.getElementById('vignetteVal').textContent = '0.00';
+  document.getElementById('grain').value = 0; state.effects.grain = 0; document.getElementById('grainVal').textContent = '0.00';
+  document.getElementById('sharpen').value = 0; state.effects.sharpen = 0; document.getElementById('sharpenVal').textContent = '0.00';
+  document.getElementById('emissive').value = 0; state.effects.emissive = 0; document.getElementById('emissiveVal').textContent = '0.00';
+  document.getElementById('metalness').value = 0; state.effects.metalness = 0; document.getElementById('metalnessVal').textContent = '0.00';
+  document.getElementById('roughness').value = 1; state.effects.roughness = 1; document.getElementById('roughnessVal').textContent = '1.00';
+  applyAll();
+});
+
+// ---------- Geometry UI ----------
+function populateMeshDropdown() {
+  const sel = document.getElementById('meshTarget');
+  sel.innerHTML = '';
+  const allOpt = document.createElement('option');
+  allOpt.value = '__all__'; allOpt.textContent = `All Meshes (${state.meshList.length})`;
+  sel.appendChild(allOpt);
+  state.meshList.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.uuid; opt.textContent = m.name;
+    sel.appendChild(opt);
+  });
+}
+
+function getActiveGeomCfg() {
+  // returns config object reference for current selection
+  // For __all__, returns a "virtual" cfg that shows averaged values but writes broadcast
+  if (state.selectedMeshUuid === '__all__') {
+    // use the first mesh's settings as display reference
+    if (state.meshList.length === 0) return defaultGeomSettings();
+    return state.geometryState.get(state.meshList[0].uuid) || defaultGeomSettings();
+  }
+  return state.geometryState.get(state.selectedMeshUuid) || defaultGeomSettings();
+}
+
+function syncGeomUI() {
+  const cfg = getActiveGeomCfg();
+  document.getElementById('subdivMode').value = cfg.subdivMode || 'loop';
+  document.getElementById('subdivision').value = cfg.subdivision;
+  document.getElementById('subdivisionVal').textContent = cfg.subdivision.toString();
+  document.getElementById('smoothness').value = cfg.smoothness;
+  document.getElementById('smoothnessVal').textContent = cfg.smoothness.toFixed(2);
+  document.getElementById('smoothIters').value = cfg.iterations;
+  document.getElementById('smoothItersVal').textContent = cfg.iterations.toString();
+  document.getElementById('creaseAngle').value = cfg.creaseAngle;
+  document.getElementById('creaseAngleVal').textContent = Math.round(cfg.creaseAngle).toString();
+  document.getElementById('weldDist').value = cfg.weldDist;
+  document.getElementById('weldDistVal').textContent = cfg.weldDist.toFixed(4);
+  document.querySelectorAll('input[name="shading"]').forEach(r => {
+    r.checked = (r.value === cfg.shading);
+  });
+  document.getElementById('meshTarget').value = state.selectedMeshUuid;
+}
+
+function updateGeomState(updater) {
+  const uuid = state.selectedMeshUuid;
+  if (uuid === '__all__') {
+    state.meshList.forEach(item => {
+      const cfg = state.geometryState.get(item.uuid);
+      if (cfg) updater(cfg);
+    });
+  } else {
+    const cfg = state.geometryState.get(uuid);
+    if (cfg) updater(cfg);
+  }
+}
+
+// Dropdown
+document.getElementById('meshTarget').addEventListener('change', e => {
+  state.selectedMeshUuid = e.target.value;
+  syncGeomUI();
+  highlightSelected();
+});
+
+// Shading radio
+document.querySelectorAll('input[name="shading"]').forEach(r => {
+  r.addEventListener('change', () => {
+    updateGeomState(cfg => { cfg.shading = r.value; });
+    applyGeometryAll(state.selectedMeshUuid);
+  });
+});
+
+// Subdivision mode
+document.getElementById('subdivMode').addEventListener('change', e => {
+  updateGeomState(cfg => { cfg.subdivMode = e.target.value; });
+  applyGeometryAll(state.selectedMeshUuid);
+});
+
+// Heavy slider (use change = on-release)
+function bindGeomSlider(id, valId, key, format = v => v, parseFn = parseFloat) {
+  const el = document.getElementById(id);
+  const v = document.getElementById(valId);
+  el.addEventListener('input', () => {
+    if (v) v.textContent = format(parseFn(el.value));
+  });
+  el.addEventListener('change', () => {
+    const val = parseFn(el.value);
+    updateGeomState(cfg => { cfg[key] = val; });
+    applyGeometryAll(state.selectedMeshUuid);
+  });
+}
+bindGeomSlider('subdivision','subdivisionVal','subdivision', v => v.toString(), parseInt);
+bindGeomSlider('smoothness','smoothnessVal','smoothness', v => v.toFixed(2));
+bindGeomSlider('smoothIters','smoothItersVal','iterations', v => v.toString(), parseInt);
+bindGeomSlider('creaseAngle','creaseAngleVal','creaseAngle', v => Math.round(v).toString());
+bindGeomSlider('weldDist','weldDistVal','weldDist', v => v.toFixed(4));
+
+// Reset geometry
+document.getElementById('btnResetGeom').addEventListener('click', () => {
+  resetGeometryFor(state.selectedMeshUuid);
+  toast('지오메트리 초기화');
+});
+
+// Collapse geometry section
+const geomBtn = document.getElementById('collapseGeom');
+const geomContent = document.getElementById('geomContent');
+let geomCollapsed = false;
+geomContent.style.maxHeight = '3000px';
+geomBtn.addEventListener('click', () => {
+  geomCollapsed = !geomCollapsed;
+  geomContent.style.maxHeight = geomCollapsed ? '0px' : '3000px';
+  geomBtn.textContent = geomCollapsed ? '펴기' : '접기';
+});
+
+// ---------- Click-to-select mesh ----------
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let selectionOutline = null;
+
+function highlightSelected() {
+  if (selectionOutline) {
+    scene.remove(selectionOutline);
+    if (selectionOutline.geometry) selectionOutline.geometry.dispose();
+    if (selectionOutline.material) selectionOutline.material.dispose();
+    selectionOutline = null;
+  }
+  if (state.selectedMeshUuid === '__all__') return;
+  const item = state.meshList.find(m => m.uuid === state.selectedMeshUuid);
+  if (!item) return;
+  selectionOutline = new THREE.BoxHelper(item.mesh, 0x6cb6e8);
+  selectionOutline.material.depthTest = false;
+  selectionOutline.material.transparent = true;
+  selectionOutline.material.opacity = 0.85;
+  selectionOutline.renderOrder = 999;
+  scene.add(selectionOutline);
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!currentModel || state.meshList.length === 0) return;
+  if (e.button !== 0) return;
+  // Only treat as selection on quick click (not drag)
+  const startX = e.clientX, startY = e.clientY;
+  const onUp = (ev) => {
+    canvas.removeEventListener('pointerup', onUp);
+    const dx = ev.clientX - startX, dy = ev.clientY - startY;
+    if (Math.hypot(dx, dy) > 4) return;
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const meshes = state.meshList.map(m => m.mesh);
+    const hits = raycaster.intersectObjects(meshes, false);
+    if (hits.length > 0) {
+      const hitMesh = hits[0].object;
+      state.selectedMeshUuid = hitMesh.uuid;
+      syncGeomUI();
+      highlightSelected();
+      const item = state.meshList.find(m => m.uuid === hitMesh.uuid);
+      if (item) toast(`선택: ${item.name}`);
+    }
+  };
+  canvas.addEventListener('pointerup', onUp);
+});
+
+// ---------- Geometry processing ----------
+// Crease-aware Loop subdivision. Edges sharper than creaseAngleRad stay sharp
+// (corners, hard edges preserved). Smoother surfaces get rounded.
+function subdivideGeometry(geom, mode = 'loop', creaseAngleRad = Math.PI) {
+  if (!geom.index) {
+    try { geom = BufferGeometryUtils.mergeVertices(geom, 0.0001); } catch(e) {}
+    if (!geom.index) {
+      const idx = [];
+      for (let i = 0; i < geom.attributes.position.count; i++) idx.push(i);
+      geom.setIndex(idx);
+    }
+  }
+  const posAttr = geom.attributes.position;
+  const uvAttr = geom.attributes.uv;
+  const indices = geom.index.array;
+  const vCount = posAttr.count;
+  const triCount = indices.length / 3;
+
+  // Face normals
+  const faceN = new Float32Array(triCount * 3);
+  for (let t = 0; t < triCount; t++) {
+    const a = indices[t*3], b = indices[t*3+1], c = indices[t*3+2];
+    const ax = posAttr.getX(a), ay = posAttr.getY(a), az = posAttr.getZ(a);
+    const bx = posAttr.getX(b), by = posAttr.getY(b), bz = posAttr.getZ(b);
+    const cx = posAttr.getX(c), cy = posAttr.getY(c), cz = posAttr.getZ(c);
+    let nx = (by-ay)*(cz-az) - (bz-az)*(cy-ay);
+    let ny = (bz-az)*(cx-ax) - (bx-ax)*(cz-az);
+    let nz = (bx-ax)*(cy-ay) - (by-ay)*(cx-ax);
+    const len = Math.hypot(nx, ny, nz) || 1;
+    faceN[t*3] = nx/len; faceN[t*3+1] = ny/len; faceN[t*3+2] = nz/len;
+  }
+
+  // Build edges with triangle adjacency
+  const edges = new Map();
+  const neighbors = new Array(vCount);
+  for (let i = 0; i < vCount; i++) neighbors[i] = new Set();
+  const edgeKey = (a, b) => a < b ? `${a}_${b}` : `${b}_${a}`;
+  function addEdge(a, b, opp, triIdx) {
+    const key = edgeKey(a, b);
+    if (!edges.has(key)) edges.set(key, { v0: Math.min(a,b), v1: Math.max(a,b), opposites: [], tris: [] });
+    edges.get(key).opposites.push(opp);
+    edges.get(key).tris.push(triIdx);
+    neighbors[a].add(b);
+    neighbors[b].add(a);
+  }
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i], b = indices[i+1], c = indices[i+2];
+    addEdge(a, b, c, i/3);
+    addEdge(b, c, a, i/3);
+    addEdge(c, a, b, i/3);
+  }
+
+  // Detect sharp edges (boundary OR dihedral angle > creaseAngle)
+  // Sharp if angle between face normals > creaseAngle ⇒ dot < cos(creaseAngle).
+  const cosThresh = Math.cos(creaseAngleRad);
+  const sharpEdges = new Set();
+  const sharpCount = new Int32Array(vCount);
+  const sharpNeigh = new Array(vCount);
+  for (let i = 0; i < vCount; i++) sharpNeigh[i] = [];
+
+  edges.forEach((e, key) => {
+    let isSharp = false;
+    if (mode === 'linear') {
+      isSharp = true;
+    } else if (e.tris.length < 2) {
+      isSharp = true; // boundary
+    } else {
+      const t0 = e.tris[0], t1 = e.tris[1];
+      const dot =
+        faceN[t0*3]   * faceN[t1*3] +
+        faceN[t0*3+1] * faceN[t1*3+1] +
+        faceN[t0*3+2] * faceN[t1*3+2];
+      if (dot < cosThresh) isSharp = true;
+    }
+    if (isSharp) {
+      sharpEdges.add(key);
+      sharpCount[e.v0]++;
+      sharpCount[e.v1]++;
+      sharpNeigh[e.v0].push(e.v1);
+      sharpNeigh[e.v1].push(e.v0);
+    }
+  });
+
+  const totalCount = vCount + edges.size;
+  const newPos = new Float32Array(totalCount * 3);
+  const newUv = uvAttr ? new Float32Array(totalCount * 2) : null;
+
+  // Reposition existing vertices, respecting crease rules
+  for (let v = 0; v < vCount; v++) {
+    const px = posAttr.getX(v), py = posAttr.getY(v), pz = posAttr.getZ(v);
+    const sc = sharpCount[v];
+
+    if (mode === 'linear' || sc >= 3) {
+      // Corner vertex (3+ sharp edges meeting): pin in place
+      newPos[v*3] = px; newPos[v*3+1] = py; newPos[v*3+2] = pz;
+    } else if (sc === 2) {
+      // Crease vertex: 1D boundary rule along the two crease neighbors
+      const bn = sharpNeigh[v];
+      newPos[v*3]   = 0.75*px + 0.125*(posAttr.getX(bn[0]) + posAttr.getX(bn[1]));
+      newPos[v*3+1] = 0.75*py + 0.125*(posAttr.getY(bn[0]) + posAttr.getY(bn[1]));
+      newPos[v*3+2] = 0.75*pz + 0.125*(posAttr.getZ(bn[0]) + posAttr.getZ(bn[1]));
+    } else {
+      // Smooth or dart vertex: Loop rule
+      const n = neighbors[v].size;
+      if (n === 0) {
+        newPos[v*3] = px; newPos[v*3+1] = py; newPos[v*3+2] = pz;
+      } else {
+        const beta = (n === 3) ? 3/16 : (1/n) * (5/8 - Math.pow(3/8 + 0.25*Math.cos(2*Math.PI/n), 2));
+        let sx = 0, sy = 0, sz = 0;
+        neighbors[v].forEach(ni => {
+          sx += posAttr.getX(ni); sy += posAttr.getY(ni); sz += posAttr.getZ(ni);
+        });
+        newPos[v*3]   = (1 - n*beta)*px + beta*sx;
+        newPos[v*3+1] = (1 - n*beta)*py + beta*sy;
+        newPos[v*3+2] = (1 - n*beta)*pz + beta*sz;
+      }
+    }
+    if (newUv) { newUv[v*2] = uvAttr.getX(v); newUv[v*2+1] = uvAttr.getY(v); }
+  }
+
+  // Create edge midpoint vertices (Loop edge rule for smooth, simple midpoint for sharp)
+  const edgeMid = new Map();
+  let m = vCount;
+  edges.forEach((e, key) => {
+    const { v0, v1, opposites } = e;
+    let mx, my, mz;
+    if (mode === 'linear' || sharpEdges.has(key)) {
+      mx = (posAttr.getX(v0) + posAttr.getX(v1)) * 0.5;
+      my = (posAttr.getY(v0) + posAttr.getY(v1)) * 0.5;
+      mz = (posAttr.getZ(v0) + posAttr.getZ(v1)) * 0.5;
+    } else {
+      const o0 = opposites[0], o1 = opposites[1];
+      mx = 0.375*(posAttr.getX(v0)+posAttr.getX(v1)) + 0.125*(posAttr.getX(o0)+posAttr.getX(o1));
+      my = 0.375*(posAttr.getY(v0)+posAttr.getY(v1)) + 0.125*(posAttr.getY(o0)+posAttr.getY(o1));
+      mz = 0.375*(posAttr.getZ(v0)+posAttr.getZ(v1)) + 0.125*(posAttr.getZ(o0)+posAttr.getZ(o1));
+    }
+    newPos[m*3] = mx; newPos[m*3+1] = my; newPos[m*3+2] = mz;
+    if (newUv) {
+      newUv[m*2]   = (uvAttr.getX(v0) + uvAttr.getX(v1)) * 0.5;
+      newUv[m*2+1] = (uvAttr.getY(v0) + uvAttr.getY(v1)) * 0.5;
+    }
+    edgeMid.set(key, m);
+    m++;
+  });
+
+  // Build new triangles (4 per original)
+  const newIdx = new Uint32Array(indices.length * 4);
+  let ti = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i], b = indices[i+1], c = indices[i+2];
+    const ab = edgeMid.get(edgeKey(a, b));
+    const bc = edgeMid.get(edgeKey(b, c));
+    const ca = edgeMid.get(edgeKey(c, a));
+    newIdx[ti++] = a;  newIdx[ti++] = ab; newIdx[ti++] = ca;
+    newIdx[ti++] = b;  newIdx[ti++] = bc; newIdx[ti++] = ab;
+    newIdx[ti++] = c;  newIdx[ti++] = ca; newIdx[ti++] = bc;
+    newIdx[ti++] = ab; newIdx[ti++] = bc; newIdx[ti++] = ca;
+  }
+
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(newPos, 3));
+  if (newUv) out.setAttribute('uv', new THREE.Float32BufferAttribute(newUv, 2));
+  out.setIndex(new THREE.BufferAttribute(newIdx, 1));
+  return out;
+}
+
+function laplacianSmooth(geom, strength, iterations) {
+  if (!geom.index || strength <= 0 || iterations <= 0) return geom;
+  const posAttr = geom.attributes.position;
+  const indices = geom.index.array;
+
+  const adj = new Array(posAttr.count);
+  for (let i = 0; i < posAttr.count; i++) adj[i] = new Set();
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i], b = indices[i+1], c = indices[i+2];
+    adj[a].add(b); adj[a].add(c);
+    adj[b].add(a); adj[b].add(c);
+    adj[c].add(a); adj[c].add(b);
+  }
+
+  const arr = new Float32Array(posAttr.array);
+  const next = new Float32Array(arr.length);
+
+  for (let iter = 0; iter < iterations; iter++) {
+    for (let v = 0; v < posAttr.count; v++) {
+      const neigh = adj[v];
+      if (!neigh || neigh.size === 0) {
+        next[v*3] = arr[v*3]; next[v*3+1] = arr[v*3+1]; next[v*3+2] = arr[v*3+2];
+        continue;
+      }
+      let sx = 0, sy = 0, sz = 0;
+      neigh.forEach(n => { sx += arr[n*3]; sy += arr[n*3+1]; sz += arr[n*3+2]; });
+      sx /= neigh.size; sy /= neigh.size; sz /= neigh.size;
+      next[v*3]   = arr[v*3]   + (sx - arr[v*3])   * strength;
+      next[v*3+1] = arr[v*3+1] + (sy - arr[v*3+1]) * strength;
+      next[v*3+2] = arr[v*3+2] + (sz - arr[v*3+2]) * strength;
+    }
+    arr.set(next);
+  }
+
+  posAttr.array.set(arr);
+  posAttr.needsUpdate = true;
+  return geom;
+}
+
+function applyGeometryTo(mesh) {
+  const orig = state.originalGeometries.get(mesh.uuid);
+  const cfg = state.geometryState.get(mesh.uuid);
+  if (!orig || !cfg) return;
+
+  let geom = orig.clone();
+
+  // Weld duplicate vertices
+  if (cfg.weldDist > 0) {
+    try { geom = BufferGeometryUtils.mergeVertices(geom, cfg.weldDist); } catch(e) {}
+  }
+
+  // Subdivide (loop = round smooth surfaces while preserving sharp edges
+  // defined by creaseAngle; linear = preserve all corners)
+  const creaseRad = (cfg.creaseAngle ?? 180) * Math.PI / 180;
+  for (let i = 0; i < cfg.subdivision; i++) {
+    geom = subdivideGeometry(geom, cfg.subdivMode || 'loop', creaseRad);
+  }
+
+  // Laplacian smoothing
+  if (cfg.smoothness > 0 && cfg.iterations > 0) {
+    laplacianSmooth(geom, cfg.smoothness, cfg.iterations);
+  }
+
+  // Normals + shading
+  if (cfg.shading === 'flat') {
+    const ng = geom.toNonIndexed();
+    ng.computeVertexNormals();
+    geom.dispose();
+    geom = ng;
+  } else {
+    geom.computeVertexNormals();
+    if (cfg.creaseAngle < 180) {
+      try {
+        const cg = BufferGeometryUtils.toCreasedNormals(geom, cfg.creaseAngle * Math.PI / 180);
+        geom.dispose();
+        geom = cg;
+      } catch(e) {}
+    }
+  }
+
+  if (mesh.geometry) mesh.geometry.dispose();
+  mesh.geometry = geom;
+
+  const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  mats.forEach(m => {
+    m.flatShading = cfg.shading === 'flat';
+    m.needsUpdate = true;
+  });
+}
+
+function applyGeometryAll(filterUuid) {
+  if (!currentModel) return;
+  state.meshList.forEach(item => {
+    if (filterUuid === '__all__' || filterUuid === item.uuid) {
+      applyGeometryTo(item.mesh);
+    }
+  });
+  // textures may need re-apply because geometry changed (UVs preserved, but material is fresh)
+  applyAll();
+  highlightSelected();
+}
+
+function resetGeometryFor(filterUuid) {
+  if (!currentModel) return;
+  state.meshList.forEach(item => {
+    if (filterUuid === '__all__' || filterUuid === item.uuid) {
+      state.geometryState.set(item.uuid, defaultGeomSettings());
+      applyGeometryTo(item.mesh);
+    }
+  });
+  syncGeomUI();
+  applyAll();
+}
+
+// ---------- Texture / Canvas pipeline ----------
+function applyAll() {
+  if (!currentModel) return;
+  currentModel.traverse(obj => {
+    if (obj.isMesh && obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach(applyToMaterial);
+    }
+  });
+}
+
+function applyToMaterial(material) {
+  const orig = state.originalTextures.get(material);
+  if (!orig) return;
+
+  // PBR params
+  if ('metalness' in material) material.metalness = state.effects.metalness;
+  if ('roughness' in material) material.roughness = state.effects.roughness;
+  if (material.emissive) {
+    material.emissive.set(0xffffff);
+    material.emissiveIntensity = state.effects.emissive;
+  }
+
+  // Build texture canvas
+  const baseImg = state.baseTexture || orig.mapImage;
+  if (baseImg) {
+    const tex = buildProcessedTexture(baseImg);
+    material.map = tex;
+    if (material.color) material.color.set(0xffffff);
+  } else {
+    // No image: use solid 512 canvas with overlays + base color
+    const baseColor = orig.color ? '#'+orig.color.getHexString() : '#cccccc';
+    const tex = buildProcessedTexture(null, baseColor);
+    material.map = tex;
+    if (material.color) material.color.set(0xffffff);
+  }
+  material.needsUpdate = true;
+}
+
+function buildProcessedTexture(img, fallbackColor = '#cccccc') {
+  const size = 1024;
+  const cv = document.createElement('canvas');
+  cv.width = size; cv.height = size;
+  const ctx = cv.getContext('2d');
+
+  // 1) Base
+  if (img) {
+    ctx.drawImage(img, 0, 0, size, size);
+  } else {
+    ctx.fillStyle = fallbackColor;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  // 2) Base Treatment (hue/sat/brightness/contrast/desaturate)
+  applyBaseTreatment(ctx, size);
+
+  // 3) Color Overlay
+  applyColorOverlay(ctx, size);
+
+  // 4) Pattern Overlay
+  applyPatternOverlay(ctx, size);
+
+  // 5) Effects (vignette / grain / sharpen)
+  applyEffects(ctx, size);
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function applyBaseTreatment(ctx, size) {
+  const { hueShift, saturation, brightness, contrast, mode } = state;
+  // CSS filter approach via offscreen
+  const tmp = document.createElement('canvas');
+  tmp.width = size; tmp.height = size;
+  const tctx = tmp.getContext('2d');
+
+  let filter = '';
+  if (mode === 'desaturate') filter += 'saturate(0) ';
+  else filter += `saturate(${saturation}) `;
+  filter += `hue-rotate(${hueShift}deg) `;
+  filter += `brightness(${brightness}) `;
+  filter += `contrast(${contrast}) `;
+  tctx.filter = filter;
+  tctx.drawImage(ctx.canvas, 0, 0);
+  ctx.clearRect(0, 0, size, size);
+  ctx.drawImage(tmp, 0, 0);
+}
+
+function applyColorOverlay(ctx, size) {
+  const { type, colors, opacity, blend, direction } = state.overlay;
+  if (type === 'none' || opacity <= 0) return;
+
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.globalCompositeOperation = blend;
+
+  if (type === 'solid') {
+    ctx.fillStyle = colors[0];
+    ctx.fillRect(0, 0, size, size);
+  } else if (type === 'linear') {
+    const rad = direction * Math.PI / 180;
+    const cx = size/2, cy = size/2;
+    const dx = Math.cos(rad) * size/2;
+    const dy = Math.sin(rad) * size/2;
+    const grad = ctx.createLinearGradient(cx-dx, cy-dy, cx+dx, cy+dy);
+    colors.forEach((c, i) => grad.addColorStop(i/(colors.length-1), c));
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  } else if (type === 'radial') {
+    const grad = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+    colors.forEach((c, i) => grad.addColorStop(i/(colors.length-1), c));
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  ctx.restore();
+}
+
+function applyPatternOverlay(ctx, size) {
+  const { type, scale, density, rotation, opacity, color, blend, customImage } = state.pattern;
+  if (type === 'none' || opacity <= 0) return;
+
+  // Render pattern on temp canvas
+  const ptn = document.createElement('canvas');
+  ptn.width = size; ptn.height = size;
+  const pctx = ptn.getContext('2d');
+
+  pctx.save();
+  pctx.translate(size/2, size/2);
+  pctx.rotate(rotation * Math.PI / 180);
+  pctx.translate(-size/2, -size/2);
+
+  const cellBase = Math.max(8, Math.floor(2000 / density));
+  const cell = cellBase * scale;
+
+  pctx.fillStyle = color;
+  pctx.strokeStyle = color;
+
+  if (type === 'dots') {
+    const r = cell * 0.18;
+    for (let y = -cell; y < size + cell; y += cell) {
+      for (let x = -cell; x < size + cell; x += cell) {
+        pctx.beginPath();
+        pctx.arc(x + cell/2, y + cell/2, r, 0, Math.PI*2);
+        pctx.fill();
+      }
+    }
+  } else if (type === 'stripes') {
+    const w = cell * 0.5;
+    for (let x = -size; x < size*2; x += cell) {
+      pctx.fillRect(x, -size, w, size*3);
+    }
+  } else if (type === 'checker') {
+    for (let y = -cell; y < size + cell; y += cell) {
+      for (let x = -cell; x < size + cell; x += cell) {
+        if (((Math.floor(x/cell) + Math.floor(y/cell)) & 1) === 0) {
+          pctx.fillRect(x, y, cell, cell);
+        }
+      }
+    }
+  } else if (type === 'grid') {
+    pctx.lineWidth = Math.max(1, cell * 0.08);
+    for (let x = 0; x < size; x += cell) { pctx.beginPath(); pctx.moveTo(x, -size); pctx.lineTo(x, size*2); pctx.stroke(); }
+    for (let y = 0; y < size; y += cell) { pctx.beginPath(); pctx.moveTo(-size, y); pctx.lineTo(size*2, y); pctx.stroke(); }
+  } else if (type === 'noise') {
+    const imgD = pctx.createImageData(size, size);
+    const rgb = hexToRgb(color);
+    for (let i = 0; i < imgD.data.length; i += 4) {
+      const v = Math.random() < 0.5 ? 0 : 255;
+      imgD.data[i]   = rgb.r;
+      imgD.data[i+1] = rgb.g;
+      imgD.data[i+2] = rgb.b;
+      imgD.data[i+3] = v;
+    }
+    pctx.putImageData(imgD, 0, 0);
+  } else if (type === 'custom' && customImage) {
+    const cw = customImage.naturalWidth * scale * 0.4;
+    const ch = customImage.naturalHeight * scale * 0.4;
+    const stepX = Math.max(20, cell);
+    const stepY = Math.max(20, cell);
+    for (let y = -ch; y < size + ch; y += stepY) {
+      for (let x = -cw; x < size + cw; x += stepX) {
+        pctx.drawImage(customImage, x, y, cw, ch);
+      }
+    }
+    // tint with color via destination-in trick if color != white
+    if (color !== '#ffffff') {
+      pctx.globalCompositeOperation = 'source-in';
+      pctx.fillStyle = color;
+      pctx.fillRect(0, 0, size, size);
+      pctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  pctx.restore();
+
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.globalCompositeOperation = blend;
+  ctx.drawImage(ptn, 0, 0);
+  ctx.restore();
+}
+
+function applyEffects(ctx, size) {
+  const { vignette, grain, sharpen } = state.effects;
+
+  if (vignette > 0) {
+    const grad = ctx.createRadialGradient(size/2, size/2, size*0.3, size/2, size/2, size*0.75);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, `rgba(0,0,0,${vignette})`);
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    ctx.restore();
+  }
+
+  if (grain > 0) {
+    const imgD = ctx.getImageData(0, 0, size, size);
+    const d = imgD.data;
+    const amt = grain * 60;
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (Math.random() - 0.5) * amt;
+      d[i]   = clamp(d[i]   + n);
+      d[i+1] = clamp(d[i+1] + n);
+      d[i+2] = clamp(d[i+2] + n);
+    }
+    ctx.putImageData(imgD, 0, 0);
+  }
+
+  if (sharpen > 0) {
+    const tmp = document.createElement('canvas');
+    tmp.width = size; tmp.height = size;
+    const tctx = tmp.getContext('2d');
+    tctx.filter = `contrast(${1 + sharpen*0.5}) saturate(${1 + sharpen*0.2})`;
+    tctx.drawImage(ctx.canvas, 0, 0);
+    ctx.globalAlpha = sharpen;
+    ctx.drawImage(tmp, 0, 0);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function clamp(v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+function hexToRgb(hex) {
+  const m = hex.replace('#','');
+  const n = parseInt(m, 16);
+  return { r: (n>>16)&255, g: (n>>8)&255, b: n&255 };
+}
+
+// ---------- Toast ----------
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+
+// ---------- Resize + Render ----------
+function resize() {
+  const v = document.getElementById('viewer');
+  const w = v.clientWidth, h = v.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+
+  const g = document.getElementById('gizmo');
+  gizmoRenderer.setSize(g.clientWidth, g.clientHeight, false);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function render() {
+  controls.update();
+  // sync gizmo to camera orientation
+  const q = camera.quaternion.clone().invert();
+  gizmoScene.quaternion.copy(q);
+  renderer.render(scene, camera);
+  gizmoRenderer.render(gizmoScene, gizmoCamera);
+  requestAnimationFrame(render);
+}
+render();
+
+// Try to autoload one of the GLB files in the directory
+loadGLBFromPath('bobin.glb');
+</script>
+
+</body>
+</html>
